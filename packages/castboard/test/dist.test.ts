@@ -1,5 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+
+import manifest from '../package.json' with { type: 'json' };
 
 const IMPORT = /\b(?:from|import|require)\s*\(?\s*["']([^"']+)["']/g;
 
@@ -20,6 +22,15 @@ const clientCode = readTree(new URL('../dist/client.js', import.meta.url));
 test('client.js는 react-native만 가져온다', () => {
   const externals = clientCode.flatMap(importsOf).filter((target) => !target.startsWith('.'));
   expect([...new Set(externals)]).toEqual(['react-native']);
+});
+
+// Metro의 package exports를 끈 앱은 exports 대신 main을 읽는다
+test('main과 types가 있는 파일을 가리킨다', () => {
+  const { main, types } = manifest;
+  expect([main, types]).toEqual(['./dist/client.js', './dist/client.d.ts']);
+  for (const file of [main, types]) {
+    expect(existsSync(new URL(`../${file}`, import.meta.url))).toBe(true);
+  }
 });
 
 // RN CLI의 기본 Babel 프리셋이 변환하지 못한다
