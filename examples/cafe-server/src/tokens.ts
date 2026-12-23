@@ -30,5 +30,6 @@ export const verifyToken = (token: string, kind: TokenKind) => {
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return undefined;
 
   const payload = readPayload(encoded);
-  return payload?.kind === kind && payload.exp > Date.now() ? payload : undefined;
+  if (payload?.kind !== kind || typeof payload.sub !== 'string') return undefined;
+  return payload.exp > Date.now() ? payload : undefined;
 };

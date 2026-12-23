@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import type { Profile } from '../src/accounts.ts';
+import { ACCOUNTS, type Profile } from '../src/accounts.ts';
 import { startCafeServer, type Session } from '../src/server.ts';
 
 type Options = Parameters<typeof startCafeServer>[0];
@@ -85,23 +85,32 @@ test('서명을 바꾼 토큰은 401이다', async () => {
   expect((await me(payload)).status).toBe(401);
 });
 
-test('서명은 맞고 내용이 어긋난 토큰이 와도 서버는 산다', async () => {
+test('서명은 맞고 내용이 어긋난 토큰은 401이다', async () => {
   const signed = (content: string) => {
     const encoded = Buffer.from(content).toString('base64url');
     const signature = createHmac('sha256', 'cafe-dev-secret').update(encoded).digest('base64url');
     return `${encoded}.${signature}`;
   };
-  for (const content of ['', '{', 'null', '1', '"글"']) {
+  const exp = Date.now() + 60_000;
+  const contents = [
+    ...['', '{', 'null', '1', '"글"'],
+    JSON.stringify({ kind: 'refresh', exp }),
+    JSON.stringify({ kind: 'refresh', exp, sub: 1 }),
+  ];
+  for (const content of contents) {
     expect((await me(signed(content))).status).toBe(401);
     expect((await refresh(signed(content))).status).toBe(401);
   }
+});
 
-  // sub가 없으면 로그용 헤더를 붙이다 던진다
+test('예상 못 한 예외는 500이고 서버는 산다', async () => {
   const consoleError = vi.spyOn(console, 'error').mockReturnValue();
-  const withoutSub = signed(JSON.stringify({ kind: 'refresh', exp: Date.now() + 60_000 }));
-  expect((await refresh(withoutSub)).status).toBe(500);
-  expect(consoleError).toHaveBeenCalledOnce();
-  consoleError.mockRestore();
+  vi.spyOn(ACCOUNTS, 'find').mockImplementationOnce(() => {
+    throw new Error('비밀');
+  });
+  expect((await post('/login', REGULAR)).status).toBe(500);
+  expect(consoleError.mock.calls).toEqual([['요청을 처리하지 못했다 (Error)']]);
+  vi.restoreAllMocks();
 
   expect((await post('/login', REGULAR)).status).toBe(200);
 });
