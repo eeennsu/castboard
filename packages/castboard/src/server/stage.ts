@@ -45,7 +45,7 @@ type Device = Place &
     status: DeviceStatus;
     // 마지막으로 보낸 전환. 카드가 그 뒤에 바뀌어도 보낸 계정으로 확인한다
     sent: { accountId: string | null; isRetry: boolean } | null;
-    timer: NodeJS.Timeout | undefined;
+    timer: ReturnType<typeof setTimeout> | undefined;
   };
 
 type Target = Pick<Extract<AppCommand, { type: 'apply' }>, 'accountId' | 'data'>;

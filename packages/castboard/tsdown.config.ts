@@ -2,7 +2,7 @@ import { defineConfig } from 'tsdown';
 
 export default defineConfig([
   {
-    entry: ['src/protocol.ts'],
+    entry: ['src/client.ts', 'src/protocol.ts'],
     platform: 'neutral',
     dts: true,
     clean: true,
