@@ -49,9 +49,9 @@ metro.castboard.config.js
 ```js
 import { connectCastboard } from 'castboard';
 
-// 앱에 맞게 바꿀 곳: 앱 설정과, 저장해 둔 기기 ID를 돌려주는 함수
+// 앱에 맞게 바꿀 곳: 앱 설정과, 저장해 둔 기기 ID와 기기 이름을 돌려주는 함수
 import { config } from './src/config';
-import { getDeviceId } from './src/deviceId';
+import { getDeviceId, getDeviceName } from './src/device';
 
 connectCastboard({
   // 앱에 맞게 바꿀 곳: 앱 이름
@@ -60,7 +60,7 @@ connectCastboard({
   env: config.mode,
   // 앱에 맞게 바꿀 곳: castboard를 켜도 되는 환경의 이름
   allowedEnvs: ['development'],
-  device: { id: getDeviceId(), name: '내 시뮬레이터' },
+  device: { id: getDeviceId(), name: getDeviceName() },
   // 앱에 맞게 바꿀 곳: 로그인을 저장하는 방식
   session: {
     // 저장된 로그인을 { accountId, expiresAt, data }로 돌려준다. 로그아웃 상태면 null이다
@@ -142,7 +142,7 @@ castboard 없이 개발하려면 평소처럼 `--config` 없이 Metro를 켠다.
 
 ## 시험한 범위
 
-2026-12-24에 새로 만든 RN CLI 앱으로 macOS에서 시험했다. 이 앱에는 로그인이 없어 `castboard.local.js`의 `env`와 `device.id`에 고정 문자열을 넣고 시험했다. 나머지 두 파일은 위에 적은 그대로다.
+2026-12-24에 새로 만든 RN CLI 앱으로 macOS에서 시험했다. 이 앱에는 로그인이 없어 `castboard.local.js`의 `env`, `device.id`, `device.name`에 고정 문자열을 넣고 시험했다. 나머지 두 파일은 위에 적은 그대로다.
 
 | 항목                        | 버전    |
 | --------------------------- | ------- |

@@ -167,7 +167,7 @@ connectCastboard({
 });
 ```
 
-`freezeSession`과 `pendingRefresh`를 만드는 방법은 [`examples/cafe/src/session.ts`](examples/cafe/src/session.ts)에, `getDeviceId`와 `parseSaved`는 위의 예제 앱 파일에 있다.
+`freezeSession`과 `pendingRefresh`를 만드는 방법은 [`examples/cafe/src/session.ts`](examples/cafe/src/session.ts)에, `getDeviceId`와 `parseSaved`는 위의 예제 앱 파일에 있다. `getDeviceName`은 같은 파일의 `device.name`에 적힌 식을 함수로 옮기면 된다.
 
 ### 항목마다 지킬 것
 
@@ -184,7 +184,7 @@ connectCastboard({
 **`session.read`**: 저장된 로그인을 돌려준다. Promise를 돌려줘도 된다.
 
 - `accountId`와 토큰은 한 값에서 꺼낸다. 저장소의 한 키에 함께 저장하거나 토큰에서 ID를 뽑으면 된다. 따로 저장하면 둘이 어긋나도 castboard가 알아채지 못하고 "전환됨"을 표시한다.
-- `expiresAt`은 다시 로그인해야 하는 시각(epoch ms)이고, 모르면 `null`이다. 보통 리프레시 토큰의 만료 시각을 쓴다.
+- `expiresAt`은 다시 로그인해야 하는 시각(epoch ms)이고, 모르면 `null`이다. 보통 리프레시 토큰의 만료 시각을 쓴다. `null`로 주면 castboard가 어느 토큰이 최신인지 만료일로 비교하지 못해, 오래 꺼져 있던 기기가 옛 토큰으로 최신 카드를 덮을 수 있다.
 - `data`는 `null`이 아닌 JSON 값이어야 한다. castboard는 내용을 해석하지 않고 보관했다가 `apply`에 그대로 넘긴다.
 - 토큰을 재발급하는 중이면 끝날 때까지 기다린 뒤 읽는다. 재발급할 때 옛 토큰을 무효로 만드는 서버에서는 기다리지 않고 전환하면 카드에 못 쓰는 토큰이 남을 수 있다.
 - 기다리는 재발급에는 시간 제한을 둔다. `read`가 끝나지 않으면 castboard가 그 뒤에 할 일도 모두 멈춘다. 전환은 30초가 지나면 실패로 처리되므로 제한은 그보다 짧아야 한다. 예제 앱은 15초로 두었다.
@@ -210,7 +210,7 @@ castboard 레포에서 서버를 켜고 브라우저로 `http://127.0.0.1:4747`�
 pnpm castboard
 ```
 
-그다음 앱을 개발 빌드로 다시 켜면 웹 화면에 기기가 나타난다. 나타나지 않으면 [켜지는 조건](#켜지는-조건)을 확인한다.
+그다음 앱을 개발 빌드로 다시 켜면 웹 화면에 기기가 나타난다. 추적 파일을 바꾸지 않는 방법으로 연결했다면 [가이드 4절](docs/guides/local-only-setup.md#4-서버와-metro를-켠다)대로 Metro를 `--config`와 함께 먼저 켠다. 기기가 나타나지 않으면 [켜지는 조건](#켜지는-조건)을 확인한다.
 
 ## 켜지는 조건
 
