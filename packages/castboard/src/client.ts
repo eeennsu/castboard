@@ -53,7 +53,6 @@ const openConnection = ({ app, env, device, session }: CastboardOptions & { env:
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let queue = Promise.resolve();
   let hasReadFailed = false;
-  let isDisposed = false;
 
   const isLive = (socket: WebSocket) => socket === current && socket.readyState === WebSocket.OPEN;
 
@@ -109,7 +108,8 @@ const openConnection = ({ app, env, device, session }: CastboardOptions & { env:
         return send(socket, { type: 'applyFailed', reason });
       }
     }
-    if (!isDisposed) DevSettings.reload();
+    // 그 사이 정리됐어도 재시작한다. 메모리에 남은 옛 계정이 새 저장소에 섞여 쓰일 수 있다
+    DevSettings.reload();
   };
 
   // 느린 read가 뒤의 로그인을 덮지 않게 한 줄로 세운다
@@ -128,9 +128,11 @@ const openConnection = ({ app, env, device, session }: CastboardOptions & { env:
     socket.onmessage = ({ data }) => {
       if (socket !== current) return;
       const message = parseMessage(appCommandSchema, String(data));
-      if (!message.ok) return;
+      if (!message.ok) return say('서버가 보낸 메시지를 읽지 못했다');
       const command = message.value;
       if (command.type === 'error') {
+        // 거절된 것이 hello일 수 있다. 이미 인사한 연결의 hello는 서버가 login으로 다룬다
+        greeted = undefined;
         return say(`서버가 메시지를 받지 않았다 (${command.reason})`);
       }
       enqueue(() => applyLogin(socket, command));
@@ -156,7 +158,6 @@ const openConnection = ({ app, env, device, session }: CastboardOptions & { env:
   });
 
   return () => {
-    isDisposed = true;
     clearTimeout(retryTimer);
     const socket = current;
     current = undefined;

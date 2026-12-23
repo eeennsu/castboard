@@ -306,6 +306,50 @@ test('명령을 받은 뒤 소켓이 끊기면 apply하지 않는다', async () 
   expect(second.messages).toMatchObject([{ type: 'hello', login: loginOf('a', 'new') }]);
 });
 
+test('read가 풀릴 때 소켓이 닫히는 중이면 apply하지 않는다', async () => {
+  start();
+  const socket = await openAt(0);
+  const reading = deferred<Login>();
+  read.mockReturnValueOnce(reading.promise);
+  socket.receive(applyOf('b'));
+  await flush();
+  // CLOSING: close 이벤트가 아직 오지 않아 지금 소켓 그대로다
+  socket.readyState = 2;
+  reading.resolve(loginOf('a'));
+  await flush();
+  expect(socket.messages).toHaveLength(1);
+  expect(apply).not.toHaveBeenCalled();
+  expect(native.reload).not.toHaveBeenCalled();
+});
+
+test('apply가 도는 중에 소켓만 끊겨도 성공하면 재시작한다', async () => {
+  const applying = deferred<void>();
+  apply.mockReturnValue(applying.promise);
+  start();
+  const socket = await openAt(0);
+  socket.receive(applyOf('b'));
+  await flush();
+  socket.drop();
+  applying.resolve();
+  await flush();
+  expect(native.reload).toHaveBeenCalledTimes(1);
+});
+
+test('apply가 도는 중에 소켓이 끊기고 실패하면 재시작 없이 다시 잇는다', async () => {
+  const applying = deferred<void>();
+  apply.mockReturnValue(applying.promise);
+  start();
+  const first = await openAt(0);
+  first.receive(applyOf('b'));
+  await flush();
+  first.drop();
+  applying.reject(new Error('SECRET'));
+  await vi.advanceTimersByTimeAsync(RETRY_MS);
+  const second = await openAt(1);
+  expect(native.reload).not.toHaveBeenCalled();
+  expect(second.messages).toMatchObject([{ type: 'hello' }]);
+});
+
 test('전환 중 read가 실패해도 다음 명령은 재시작까지 간다', async () => {
   start();
   const socket = await openAt(0);
@@ -365,6 +409,33 @@ test('서버의 error를 콘솔에 남긴다', async () => {
   socket.receive({ type: 'error', reason: 'app: 비었다' });
   expect(info.mock.calls).toEqual([['castboard: 서버가 메시지를 받지 않았다 (app: 비었다)']]);
 });
+
+test('hello가 거절되면 다음 알림이 hello를 다시 보낸다', async () => {
+  read.mockReturnValueOnce(loginOf('b'));
+  start();
+  const socket = await openAt(0);
+  socket.receive({ type: 'error', reason: 'login.accountId: 비었다' });
+  notify();
+  notify();
+  await flush();
+  expect(socket.messages).toMatchObject([
+    { type: 'hello', login: loginOf('b') },
+    { type: 'hello', login: loginOf('a') },
+    { type: 'login', login: loginOf('a') },
+  ]);
+});
+
+test.each(['SECRET', '{"type":"SECRET"}'])(
+  '읽지 못한 서버 메시지는 내용 없이 알린다: %s',
+  async (data) => {
+    start();
+    const socket = await openAt(0);
+    socket.onmessage?.({ data });
+    await flush();
+    expect(info.mock.calls).toEqual([['castboard: 서버가 보낸 메시지를 읽지 못했다']]);
+    expect(socket.messages).toHaveLength(1);
+  },
+);
 
 test('느린 read가 뒤 로그인을 덮지 않는다', async () => {
   start();
@@ -458,7 +529,7 @@ test('다시 부르면 앞 세션이 읽던 전환을 이어서 하지 않는다
   expect(second.messages).toHaveLength(1);
 });
 
-test('다시 부르면 앞 세션의 apply가 끝나도 재시작하지 않는다', async () => {
+test('다시 불러도 앞 세션의 apply가 끝나면 재시작한다', async () => {
   const applying = deferred<void>();
   apply.mockReturnValue(applying.promise);
   start();
@@ -466,9 +537,10 @@ test('다시 부르면 앞 세션의 apply가 끝나도 재시작하지 않는�
   first.receive(applyOf('b'));
   await flush();
   start();
+  expect(native.reload).not.toHaveBeenCalled();
   applying.resolve();
   await flush();
-  expect(native.reload).not.toHaveBeenCalled();
+  expect(native.reload).toHaveBeenCalledTimes(1);
 });
 
 test('subscribe와 해제가 던져도 연결은 돈다', async () => {
