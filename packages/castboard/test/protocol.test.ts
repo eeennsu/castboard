@@ -2,6 +2,8 @@ import { expect, test } from 'vitest';
 
 import { appMessageSchema, parseMessage, webRequestSchema } from '../src/protocol';
 
+const NESTING = 20_000;
+
 const hello = {
   type: 'hello',
   app: 'cafe',
@@ -36,7 +38,26 @@ test('모르는 종류와 JSON이 아닌 글은 예외 없이 거절한다', () 
   expect(parseMessage(appMessageSchema, 'nope')).toEqual({ ok: false, reason: 'JSON이 아니다' });
 });
 
+test('너무 깊게 중첩된 글은 예외 없이 거절한다', () => {
+  const data = '['.repeat(NESTING) + ']'.repeat(NESTING);
+  const text = `{"type":"login","login":{"accountId":"a","expiresAt":null,"data":${data}}}`;
+  expect(parseMessage(appMessageSchema, text)).toEqual({
+    ok: false,
+    reason: '메시지를 읽지 못했다',
+  });
+});
+
+const parseRename = (name: string) => {
+  const command = { type: 'rename', cardId: 'c', name };
+  return parseMessage(webRequestSchema, JSON.stringify({ id: 1, command }));
+};
+
 test('공백뿐인 카드 이름은 받지 않는다', () => {
-  const command = { type: 'rename', cardId: 'c', name: '  ' };
-  expect(parseMessage(webRequestSchema, JSON.stringify({ id: 1, command })).ok).toBe(false);
+  expect(parseRename('  ').ok).toBe(false);
+});
+
+test('카드 이름은 앞뒤 공백을 떼고 40자까지 받는다', () => {
+  expect(parseRename(' ab ')).toMatchObject({ ok: true, value: { command: { name: 'ab' } } });
+  expect(parseRename('가'.repeat(40)).ok).toBe(true);
+  expect(parseRename('가'.repeat(41)).ok).toBe(false);
 });

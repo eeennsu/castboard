@@ -75,6 +75,23 @@ test.skipIf(process.platform === 'win32')('폴더 0700, 파일 0600이다(윈도
   expect(statSync(file).mode & 0o777).toBe(0o600);
 });
 
+test.skipIf(process.platform === 'win32')(
+  '권한이 열린 임시 파일이 남아 있어도 0600으로 저장한다(윈도우 제외)',
+  () => {
+    mkdirSync(dirname(file));
+    writeFileSync(`${file}.tmp`, '');
+    chmodSync(`${file}.tmp`, 0o644);
+    saveDrawers(file, drawers);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+  },
+);
+
+test('카드 이름이 40자를 넘는 파일은 경로를 담아 던진다', () => {
+  const card = { ...drawers[0]?.cards[0], name: '가'.repeat(41) };
+  writeRaw(JSON.stringify({ version: 1, drawers: [{ ...drawers[0], cards: [card] }] }));
+  expect(() => loadDrawers(file)).toThrow(file);
+});
+
 test('깨진 파일이면 경로를 담아 던지고 파일을 바꾸지 않는다', () => {
   writeRaw('{');
   expect(() => loadDrawers(file)).toThrow(file);

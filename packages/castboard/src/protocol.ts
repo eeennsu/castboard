@@ -9,7 +9,7 @@ const CARD_NAME_MAX = 40;
 
 const jsonSchema = z.json();
 const idSchema = z.string().min(1);
-const cardNameSchema = z.string().trim().min(1).max(CARD_NAME_MAX);
+export const cardNameSchema = z.string().trim().min(1).max(CARD_NAME_MAX);
 const platformSchema = z.enum(['ios', 'android']);
 export const placeSchema = z.object({ app: idSchema, env: idSchema });
 
@@ -122,13 +122,23 @@ const readJson = (text: string): { value: unknown } | null => {
   }
 };
 
+const validate = <T>(schema: z.ZodType<T>, value: unknown) => {
+  try {
+    return schema.safeParse(value);
+  } catch {
+    // 깊게 중첩된 값이면 z.json()이 재귀하다 RangeError를 던진다
+    return null;
+  }
+};
+
 export const parseMessage = <T>(
   schema: z.ZodType<T>,
   text: string,
 ): { ok: true; value: T } | { ok: false; reason: string } => {
   const json = readJson(text);
   if (!json) return { ok: false, reason: 'JSON이 아니다' };
-  const result = schema.safeParse(json.value);
+  const result = validate(schema, json.value);
+  if (!result) return { ok: false, reason: '메시지를 읽지 못했다' };
   if (result.success) return { ok: true, value: result.data };
   const reason = result.error.issues
     .map(({ path, message }) => (path.length > 0 ? `${path.join('.')}: ${message}` : message))

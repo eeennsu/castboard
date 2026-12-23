@@ -1,15 +1,19 @@
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 
-import { loginSchema, placeSchema } from '../protocol';
+import { cardNameSchema, loginSchema, placeSchema } from '../protocol';
 import type { Drawer } from './drawers';
 
 const VERSION = 1;
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
 
-const cardSchema = loginSchema.extend({ id: z.string(), name: z.string(), savedAt: z.number() });
+const cardSchema = loginSchema.extend({
+  id: z.string(),
+  name: cardNameSchema,
+  savedAt: z.number(),
+});
 const fileSchema = z.object({
   version: z.literal(VERSION),
   drawers: z.array(placeSchema.extend({ cards: z.array(cardSchema) })),
@@ -48,8 +52,11 @@ export const saveDrawers = (file: string, drawers: Drawer[]): void => {
   mkdirSync(dir, { recursive: true });
   // mkdir의 mode는 이미 있던 폴더에 적용되지 않는다
   chmodSync(dir, DIR_MODE);
+  // writeFile의 mode는 이미 있던 임시 파일에 적용되지 않는다
+  rmSync(temporary, { force: true });
   writeFileSync(temporary, JSON.stringify({ version: VERSION, drawers }, null, 2), {
     mode: FILE_MODE,
+    flush: true,
   });
   renameSync(temporary, file);
 };

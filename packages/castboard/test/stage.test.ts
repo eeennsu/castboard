@@ -333,11 +333,37 @@ test('밀려난 연결의 늦은 메시지를 표시에 쓰지 않는다', () =>
   const second = connect(stage, { accountId: 'A' });
 
   stage.login(first.link, loginOf('B', 'late'));
+  expect(save.mock.lastCall?.[0][0]?.cards[1]?.data).toEqual({ token: 'late' });
   stage.applyFailed(first.link, '늦은 실패');
   stage.hello(first.link, helloOf({ bootId: 'boot-9', accountId: 'B' }));
   expect(deviceOf(stage)).toMatchObject({ login: { accountId: 'A' }, status: switching });
   expect(second.closed).toEqual([]);
-  expect(save).toHaveBeenCalled();
+});
+
+test('다시 보낸 값을 받은 앱이 소켓만 다시 이으면 계속 기다린다', () => {
+  const { stage } = startSwitch();
+  const second = connect(stage, { bootId: 'boot-2', accountId: 'A' });
+  expect(second.sent).toEqual([applyOf('B')]);
+
+  const { sent } = connect(stage, { bootId: 'boot-2', accountId: 'B' });
+  expect(statusOf(stage)).toEqual(switching);
+  expect(sent).toEqual([]);
+});
+
+test('상태가 바뀔 때마다 알린다', () => {
+  const { stage, onChange } = setup();
+  const { link } = connect(stage, { accountId: 'A' });
+  const expectNotified = (act: () => void) => {
+    onChange.mockClear();
+    act();
+    expect(onChange).toHaveBeenCalled();
+  };
+  expectNotified(() => stage.login(link, loginOf('B')));
+  expectNotified(() => stage.run({ type: 'rename', cardId: 'card-A', name: '새 이름' }));
+  expectNotified(() => stage.run(switchTo('card-A')));
+  expectNotified(() => stage.applyFailed(link, '실패'));
+  expectNotified(() => stage.run({ type: 'dismiss', deviceKey: keyOf() }));
+  expectNotified(() => stage.closed(link));
 });
 
 test('새 연결 뒤에 온 옛 연결의 끊김을 무시한다', () => {

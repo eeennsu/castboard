@@ -142,6 +142,7 @@ test('고른 카드만 이름을 바꾸고 지운다', () => {
   const drawers = add(add([], '신규 회원', 'a'), '포인트 0원', 'b');
   const id = cardId(drawers, '신규 회원');
   const renamed = unwrap(renameCard(drawers, id, '기존 회원'));
+  expect(findCard(renamed, id)).toEqual({ ...findCard(drawers, id), name: '기존 회원' });
   expect(cardsIn(renamed, place).map(({ name }) => name)).toEqual(['기존 회원', '포인트 0원']);
   const removed = unwrap(removeCard(drawers, id));
   expect(cardsIn(removed, place).map(({ name }) => name)).toEqual(['포인트 0원']);
