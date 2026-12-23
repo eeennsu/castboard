@@ -25,23 +25,21 @@ pnpm install
 pnpm build
 ```
 
-예제 앱은 빌드 결과인 `packages/castboard/dist`를 불러오므로 `pnpm build`를 건너뛰면 안 된다. 처음 설치할 때 `Failed to create bin` 경고가 나오는데, 아직 빌드하기 전이라 나오는 것이니 그대로 진행한다.
+예제 앱이 빌드 결과인 `packages/castboard/dist`를 불러오므로 `pnpm build`가 꼭 필요하다. 처음 설치할 때 나오는 `Failed to create bin` 경고는 빌드하기 전이라 생기는 것이니 무시한다.
 
 ### 2. 서버 두 개를 켠다
 
-castboard 서버를 켜고 브라우저로 `http://127.0.0.1:4747`을 연다.
+두 서버를 서로 다른 터미널에서 켜 둔다. 먼저 castboard 서버를 켜고 브라우저로 `http://127.0.0.1:4747`을 연다.
 
 ```sh
 pnpm castboard
 ```
 
-다른 터미널에서 카페 로그인 서버를 켠다.
+그다음 카페 로그인 서버를 켠다.
 
 ```sh
 pnpm cafe-server
 ```
-
-두 서버 모두 켜 둔 채로 둔다.
 
 ### 3. 앱을 실행한다
 
@@ -54,6 +52,8 @@ pnpm --filter cafe ios
 # Android 에뮬레이터
 pnpm --filter cafe android
 ```
+
+iOS에서는 전환이 되는지 아직 확인하지 못했다. 확인한 범위는 [알려진 한계](#알려진-한계)에 있다.
 
 앱이 켜지면 웹 화면에 기기가 나타난다. 나타나지 않으면 `examples/cafe/.env`에 `EXPO_PUBLIC_MODE=development`가 있는지 확인한다. castboard는 이 값이 있을 때만 예제 앱에서 켜진다. 값을 고쳤다면 Metro를 끄고 `pnpm --filter cafe start --clear`로 다시 켠 뒤 앱을 다시 연다.
 
@@ -68,7 +68,7 @@ pnpm --filter cafe android
 | 단골       | `regular@cafe.test` | 12,400P, 쿠폰 5장, 최근 주문 8건 |
 
 1. 앱에서 신규 회원으로 로그인한다. 웹 화면의 기기 칸에 "저장 안 한 계정"이 나타난다.
-2. 카드 이름을 적고 저장한다.
+2. 카드 이름을 적고 저장한다. 저장한 로그인 하나를 카드라고 부른다.
 3. 웹 화면에서 "로그아웃 상태"를 누른다. 앱이 다시 켜지고 로그인 화면이 나온다.
 4. 단골로 로그인하고 같은 방법으로 저장한다.
 5. 웹 화면에서 신규 회원 카드를 누른다. 앱이 다시 켜지고 로그인 없이 신규 회원의 홈이 나온다.
@@ -97,7 +97,7 @@ npm install --no-save <castboard 레포 경로>/castboard-0.1.0.tgz
 
 지금까지 확인한 설치 방법은 이 명령뿐이다. `--no-save`를 붙였으므로 `package.json`은 바뀌지 않지만, 나중에 `npm install`을 실행하면 castboard가 지워져서 다시 설치해야 한다.
 
-팀 레포라서 진입 파일도 고칠 수 없다면 아래 단계 대신 [추적 파일을 바꾸지 않고 연결하기](docs/guides/local-only-setup.md)를 따른다.
+팀 레포라서 진입 파일을 고칠 수 없다면 아래의 진입 파일 단계만 [추적 파일을 바꾸지 않고 연결하기](docs/guides/local-only-setup.md)로 대신한다. 연결 코드를 채울 때는 똑같이 [항목마다 지킬 것](#항목마다-지킬-것)을 따른다.
 
 ### 진입 파일
 
@@ -118,7 +118,7 @@ if (__DEV__) require('./src/castboard');
 import { connectCastboard } from 'castboard';
 
 import { config } from './config';
-import { getDeviceId } from './deviceId';
+import { getDeviceId, getDeviceName } from './device';
 import {
   freezeSession,
   parseSaved,
@@ -132,7 +132,7 @@ connectCastboard({
   app: 'my-app',
   env: config.mode,
   allowedEnvs: ['development'],
-  device: { id: getDeviceId(), name: '내 시뮬레이터' },
+  device: { id: getDeviceId(), name: getDeviceName() },
   session: {
     read: async () => {
       // 진행 중인 토큰 재발급을 기다린다
@@ -179,13 +179,13 @@ connectCastboard({
 **`device`**
 
 - `id`는 앱을 다시 켜도 같고 기기마다 달라야 한다. 앱 저장소에 한 번 만들어 두고 계속 쓴다. 두 기기의 ID가 같으면 나중에 연결된 기기가 먼저 연결된 기기를 끊는다.
-- `name`은 웹 화면에 표시할 이름이다.
+- `name`은 웹 화면에 표시할 이름이다. 기기마다 다르게 주어야 여러 대를 켰을 때 구분하기 쉽다. 예제 앱은 `expo-device`의 `deviceName`을 쓰고, 이 값이 없으면 `modelName`을 쓴다.
 
 **`session.read`**: 저장된 로그인을 돌려준다. Promise를 돌려줘도 된다.
 
 - `accountId`와 토큰은 한 값에서 꺼낸다. 저장소의 한 키에 함께 저장하거나 토큰에서 ID를 뽑으면 된다. 따로 저장하면 둘이 어긋나도 castboard가 알아채지 못하고 "전환됨"을 표시한다.
 - `expiresAt`은 다시 로그인해야 하는 시각(epoch ms)이고, 모르면 `null`이다. 보통 리프레시 토큰의 만료 시각을 쓴다.
-- `data`는 JSON으로 옮길 수 있는 값이어야 한다. castboard는 내용을 해석하지 않고 보관했다가 `apply`에 그대로 넘긴다.
+- `data`는 `null`이 아닌 JSON 값이어야 한다. castboard는 내용을 해석하지 않고 보관했다가 `apply`에 그대로 넘긴다.
 - 토큰을 재발급하는 중이면 끝날 때까지 기다린 뒤 읽는다. 재발급할 때 옛 토큰을 무효로 만드는 서버에서는 기다리지 않고 전환하면 카드에 못 쓰는 토큰이 남을 수 있다.
 - 기다리는 재발급에는 시간 제한을 둔다. `read`가 끝나지 않으면 castboard가 그 뒤에 할 일도 모두 멈춘다. 전환은 30초가 지나면 실패로 처리되므로 제한은 그보다 짧아야 한다. 예제 앱은 15초로 두었다.
 - 로그아웃 상태면 `null`을 돌려준다. `accountId`를 빈 문자열로 주면 서버가 메시지를 거절한다.
@@ -201,6 +201,16 @@ connectCastboard({
 **`session.subscribe`**: 저장된 로그인이 바뀔 때마다 `onChange`를 부르고, 구독을 푸는 함수를 돌려준다.
 
 - 로그인과 로그아웃뿐 아니라 토큰을 재발급받았을 때도 불러야 한다. castboard는 이때 같은 계정의 카드를 새 토큰으로 고친다.
+
+### 켜고 확인하기
+
+castboard 레포에서 서버를 켜고 브라우저로 `http://127.0.0.1:4747`을 연다.
+
+```sh
+pnpm castboard
+```
+
+그다음 앱을 개발 빌드로 다시 켜면 웹 화면에 기기가 나타난다. 나타나지 않으면 [켜지는 조건](#켜지는-조건)을 확인한다.
 
 ## 켜지는 조건
 

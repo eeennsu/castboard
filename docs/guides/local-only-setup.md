@@ -76,6 +76,8 @@ connectCastboard({
 - `env`는 앱 설정에서 읽는다. castboard는 이 값이 `allowedEnvs`에 있을 때만 켜진다. `'development'`처럼 문자열로 적으면 앱의 서버를 운영으로 바꿔도 castboard가 켜져 운영 계정의 토큰까지 다루게 된다.
 - `device.id`는 앱 저장소에 한 번 만들어 두고 계속 쓰는 값이어야 한다. 고정 문자열로 적으면 기기 두 대를 켰을 때 ID가 같아져, 나중에 붙은 기기가 먼저 붙은 기기의 연결을 끊는다. 만드는 방법은 아래 예제 파일의 `getDeviceId`에 있다.
 
+`read`와 `apply`를 포함해 나머지 항목을 채울 때는 README의 [항목마다 지킬 것](../../README.md#항목마다-지킬-것)을 따른다.
+
 실제로 채운 예는 예제 앱의 [`examples/cafe/src/castboard.ts`](../../examples/cafe/src/castboard.ts)에 있다. 토큰을 재발급하는 중에 전환하는 경우도 이 파일에서 다룬다.
 
 ### `index.castboard.js`
