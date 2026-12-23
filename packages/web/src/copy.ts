@@ -3,7 +3,7 @@ import { connectCastboard } from 'castboard';
 
 connectCastboard({
   app: 'cafe',
-  env: 'development',
+  env: config.mode,
   allowedEnvs: ['development'],
   device: { id, name },
   session: {
