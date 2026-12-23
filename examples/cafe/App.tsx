@@ -6,7 +6,7 @@ import { LoginScreen } from './src/LoginScreen';
 import { useSession } from './src/session';
 
 export const App = () => {
-  const isLoggedIn = useSession(({ session }) => session !== null);
+  const accountId = useSession(({ session }) => session?.accountId);
 
   return (
     <>
@@ -15,12 +15,12 @@ export const App = () => {
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior='automatic'
-        // 화면이 바뀌면 스크롤을 맨 위에서 시작한다
-        key={isLoggedIn ? 'home' : 'login'}
+        // 계정이 바뀌면 앞 계정의 정보와 스크롤 위치를 남기지 않는다
+        key={accountId ?? 'login'}
         keyboardShouldPersistTaps='handled'
         style={styles.scroll}
       >
-        {isLoggedIn ? <HomeScreen /> : <LoginScreen />}
+        {accountId === undefined ? <LoginScreen /> : <HomeScreen />}
       </ScrollView>
     </>
   );

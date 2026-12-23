@@ -77,6 +77,16 @@ test('재발급이 실패해도 read는 저장된 값을 돌려준다', async ()
   await refreshed;
 });
 
+test.each(['{', '{"state":{"session":{"accountId":"user-a"}},"version":0}'])(
+  '저장된 글 %s를 읽을 수 없으면 read는 스토어처럼 로그아웃으로 본다',
+  async (text) => {
+    mmkv.set('session', text);
+    const { session } = await start();
+    expect(app.useSession.getState().session).toBeNull();
+    expect(await session.read()).toBeNull();
+  },
+);
+
 test('read 값을 apply하면 같은 로그인이 된다', async () => {
   const { session } = await start();
   app.useSession.setState({ session: A });

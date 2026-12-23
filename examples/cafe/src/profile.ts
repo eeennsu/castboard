@@ -14,22 +14,25 @@ const profileSchema = z.object({
 });
 export type Profile = z.infer<typeof profileSchema>;
 
-const requestProfile = async () => {
+const currentAccountId = () => useSession.getState().session?.accountId;
+
+const requestProfile = async (accountId: string | undefined) => {
   const { session } = useSession.getState();
-  // 재발급이 거절되면 로그아웃돼 있다
-  if (!session) throw new ApiError(401);
+  // 기다리는 동안 로그아웃했거나 다른 계정으로 로그인했다
+  if (!session || session.accountId !== accountId) throw new ApiError(401);
   return requestJson('/me', profileSchema, {
     headers: { authorization: `Bearer ${session.accessToken}` },
   });
 };
 
 export const fetchProfile = async () => {
+  const accountId = currentAccountId();
   await pendingRefresh();
   try {
-    return await requestProfile();
+    return await requestProfile(accountId);
   } catch (error) {
-    if (!isUnauthorized(error)) throw error;
+    if (!isUnauthorized(error) || currentAccountId() !== accountId) throw error;
     await refresh();
-    return requestProfile();
+    return requestProfile(accountId);
   }
 };

@@ -71,15 +71,24 @@ const replaceSession = async (refreshToken: string) => {
   }
 };
 
-let pending: Promise<void> | null = null;
+let pending: { refreshToken: string; promise: Promise<void> } | null = null;
 
-export const pendingRefresh = () => pending;
+// 지금 로그인의 재발급만 돌려준다. 앞 계정의 것을 기다리면 그 실패까지 떠안는다
+export const pendingRefresh = () =>
+  pending && pending.refreshToken === useSession.getState().session?.refreshToken
+    ? pending.promise
+    : null;
+
+const startRefresh = (refreshToken: string) => {
+  const promise = replaceSession(refreshToken).finally(() => {
+    if (pending?.promise === promise) pending = null;
+  });
+  pending = { refreshToken, promise };
+  return promise;
+};
 
 export const refresh = async () => {
   const { session } = useSession.getState();
   if (isFrozen || !session) return;
-  pending ??= replaceSession(session.refreshToken).finally(() => {
-    pending = null;
-  });
-  await pending;
+  await (pendingRefresh() ?? startRefresh(session.refreshToken));
 };

@@ -17,6 +17,15 @@ const DEVICE_ID_KEY = 'castboard.deviceId';
 // zustand persist가 저장하는 모양이다
 const savedSchema = z.object({ state: sessionStateSchema });
 
+// 읽을 수 없는 글이면 스토어도 로그아웃으로 켜진다
+const parseSaved = (text: string) => {
+  try {
+    return savedSchema.parse(JSON.parse(text)).state.session;
+  } catch {
+    return null;
+  }
+};
+
 const getDeviceId = () => {
   const saved = storage.getString(DEVICE_ID_KEY);
   if (saved) return saved;
@@ -40,7 +49,7 @@ connectCastboard({
       await pendingRefresh()?.catch(() => undefined);
       const data = storage.getString(SESSION_KEY);
       if (data === undefined) return null;
-      const session = savedSchema.safeParse(JSON.parse(data)).data?.state.session;
+      const session = parseSaved(data);
       if (!session) return null;
       return { accountId: session.accountId, expiresAt: session.refreshExpiresAt, data };
     },
