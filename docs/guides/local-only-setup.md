@@ -83,7 +83,6 @@ const base = require('./metro.config');
 
 const entry = path.resolve(__dirname, 'index.js');
 const localEntry = path.resolve(__dirname, 'index.castboard.js');
-const fromCastboard = /[\\/]node_modules[\\/]castboard[\\/]/;
 
 module.exports = {
   ...base,
@@ -91,13 +90,7 @@ module.exports = {
     ...base.resolver,
     resolveRequest: (context, moduleName, platform) => {
       const resolve = base.resolver?.resolveRequest ?? context.resolveRequest;
-      // RN 기본 Babel 프리셋은 zod의 ESM 파일을 변환하지 못해 CommonJS 파일로 푼다
-      const isZod = moduleName === 'zod' && fromCastboard.test(context.originModulePath);
-      const found = resolve(
-        isZod ? { ...context, isESMImport: false } : context,
-        moduleName,
-        platform,
-      );
+      const found = resolve(context, moduleName, platform);
       const isEntry = found.type === 'sourceFile' && found.filePath === entry;
       return isEntry && context.originModulePath !== localEntry
         ? { type: 'sourceFile', filePath: localEntry }
@@ -106,8 +99,6 @@ module.exports = {
   },
 };
 ```
-
-`isZod` 처리를 빼면 RN CLI 기본 앱에서는 번들을 만들다가 `Export namespace should be first transformed by @babel/plugin-transform-export-namespace-from` 오류가 난다. `babel.config.js`는 추적 파일이라 고치지 않고 Metro 설정에서 처리한다.
 
 ## 4. Metro를 켠다
 
@@ -135,7 +126,6 @@ castboard 없이 개발하려면 평소처럼 `--config` 없이 Metro를 켠다.
 | @react-native-community/cli | 20.1.0  |
 | Metro                       | 0.84.6  |
 | castboard                   | 0.1.0   |
-| zod                         | 4.6.7   |
 | Node.js                     | 24.23.0 |
 | npm                         | 11.21.3 |
 
