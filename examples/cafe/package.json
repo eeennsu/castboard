@@ -1,0 +1,31 @@
+{
+  "name": "cafe",
+  "version": "0.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo run:ios",
+    "android": "expo run:android",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --maxWorkers=2",
+    "check:bundle": "node scripts/checkBundle.mjs"
+  },
+  "dependencies": {
+    "castboard": "workspace:*",
+    "expo": "~57.0.34",
+    "expo-device": "~57.0.2",
+    "expo-status-bar": "~57.0.1",
+    "react": "catalog:",
+    "react-native": "catalog:",
+    "react-native-mmkv": "^4.3.2",
+    "react-native-nitro-modules": "^0.37.2",
+    "zod": "catalog:",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

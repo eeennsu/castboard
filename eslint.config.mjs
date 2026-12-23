@@ -165,5 +165,7 @@ export default defineConfig(
   { files: ['**/*.jsx'], extends: [tseslint.configs.disableTypeChecked] },
   // metro.config.js 같은 CommonJS 설정은 require()로 프리셋을 읽는다
   { files: ['**/*.{js,cjs}'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
+  // import로는 릴리스 번들에서 castboard를 뺄 수 없다
+  { files: ['examples/cafe/index.ts'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
   prettier,
 );
