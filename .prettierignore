@@ -1,0 +1,6 @@
+docs/works/
+pnpm-lock.yaml
+**/dist/
+packages/castboard/web-dist/
+examples/cafe/ios/
+examples/cafe/android/

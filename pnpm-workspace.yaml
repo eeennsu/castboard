@@ -1,0 +1,14 @@
+packages:
+  - packages/*
+  - examples/*
+
+# 여러 패키지가 쓰는 버전은 여기에만 적는다. React와 RN 사본이 둘이 되는 것을 막는다.
+catalog:
+  '@types/node': ^24
+  '@types/react': ~19.2.2
+  'react': 19.2.3
+  'react-dom': 19.2.3
+  'react-native': 0.86.3
+  'typescript': ~6.0.3
+  'vitest': ^5.1.2
+  'zod': ^4.6.7

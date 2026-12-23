@@ -1,0 +1,44 @@
+{
+  "name": "castboard",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "castboard": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "web-dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    },
+    "./protocol": {
+      "types": "./dist/protocol.d.ts",
+      "default": "./dist/protocol.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --maxWorkers=2"
+  },
+  "dependencies": {
+    "ws": "^8.23.4",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "react-native": "catalog:",
+    "tsdown": "^0.23.11",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
