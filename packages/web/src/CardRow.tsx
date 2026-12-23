@@ -23,14 +23,15 @@ export const CardRow = ({
   <li className='flex items-start gap-1'>
     <button
       type='button'
-      disabled={disabled}
+      // disabled로 잠그면 방금 누른 줄이 초점을 잃는다
+      aria-disabled={disabled || undefined}
       aria-current={isCurrent || undefined}
-      onClick={onSelect}
+      onClick={disabled ? undefined : onSelect}
       className={cn(
         'flex min-w-0 flex-1 items-start gap-3 rounded-md p-3 text-start text-fg',
-        'enabled:cursor-pointer enabled:active:opacity-80 disabled:text-fg-muted',
+        'not-aria-disabled:cursor-pointer not-aria-disabled:active:opacity-80 aria-disabled:text-fg-muted',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus',
-        isCurrent ? 'bg-brand-subtle' : 'enabled:hover:bg-surface-muted',
+        isCurrent ? 'bg-brand-subtle' : 'not-aria-disabled:hover:bg-surface-muted',
       )}
     >
       <span

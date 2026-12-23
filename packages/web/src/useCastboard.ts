@@ -85,9 +85,15 @@ export const useCastboard = (): { state: StateMessage | null; online: boolean; r
   return { state, online, run };
 };
 
-// 명령을 보내고 거절된 이유를 부른 자리에 보인다
-export const useCommand = (run: Run) => {
+// 명령을 보내고 거절된 이유를 부른 자리에 보인다. 다시 연결되거나 situation이 바뀌면 지난 이유를 지운다
+export const useCommand = (run: Run, online: boolean, situation = '') => {
   const [reason, setReason] = useState<string | null>(null);
+  const [seen, setSeen] = useState({ online, situation });
+  if (seen.online !== online || seen.situation !== situation) {
+    setSeen({ online, situation });
+    // 끊길 때는 그 때문에 거절된 이유를 남겨 둔다
+    if (online || seen.situation !== situation) setReason(null);
+  }
 
   const send = async (command: WebCommand): Promise<boolean> => {
     setReason(null);
@@ -96,5 +102,5 @@ export const useCommand = (run: Run) => {
     return result.ok;
   };
 
-  return { reason, send };
+  return { reason, send, clear: () => setReason(null) };
 };

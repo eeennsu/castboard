@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import type { DeviceStatus } from 'castboard/protocol';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -13,6 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -31,7 +32,10 @@ const reply = async (result: { ok: true } | { ok: false; reason: string }) => {
     await Promise.resolve();
   });
 };
+const update = (state: StateMessage) => act(() => lastSocket().receive(state));
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
+// 계정 줄은 초점을 잃지 않게 aria-disabled로 잠근다
+const isLocked = (element: HTMLElement) => element.matches(':disabled, [aria-disabled="true"]');
 
 // jsdom은 배치를 몰라 이름과 만료일 사이의 빈칸을 넣지 않는다
 const ROW_A = /^신규 회원\s*13일/;
@@ -67,9 +71,59 @@ test('명령이 거절되면 그 칸에 이유가 보인다', async () => {
   await user.click(second.getByRole('button', { name: ROW_A }));
   await reply({ ok: false, reason: '카드를 찾지 못했다' });
 
-  expect(second.getByRole('status').textContent).toBe('카드를 찾지 못했다');
+  expect(second.getByRole('alert').textContent).toBe('카드를 찾지 못했다');
   const first = within(screen.getByRole('region', { name: '기기 1' }));
-  expect(first.getByRole('status').textContent).toBe('');
+  expect(first.queryByRole('alert')).toBeNull();
+});
+
+describe('거절된 이유를 지운다', () => {
+  const REASON = '카드를 찾지 못했다';
+  const rejectSwitch = async () => {
+    const user = open(onCardA());
+    await user.click(button(ROW_B));
+    await reply({ ok: false, reason: REASON });
+    expect(screen.getByText(REASON)).toBeTruthy();
+    return user;
+  };
+
+  test('닫기를 누르면', async () => {
+    const user = await rejectSwitch();
+    await user.click(button('닫기'));
+    expect(screen.queryByText(REASON)).toBeNull();
+    expect(commands()).toHaveLength(1);
+  });
+
+  test('기기 상태가 바뀌면', async () => {
+    await rejectSwitch();
+    update(onCardA());
+    expect(screen.getByText(REASON)).toBeTruthy();
+    update(onCardA({ kind: 'switched', target: 'a' }));
+    expect(screen.queryByText(REASON)).toBeNull();
+  });
+
+  test('로그인한 계정이 바뀌면', async () => {
+    await rejectSwitch();
+    update(stateOf([device('1', { login: loginOf('b') })], CARDS));
+    expect(screen.queryByText(REASON)).toBeNull();
+  });
+
+  test('다시 연결되면', async () => {
+    vi.useFakeTimers();
+    render(<App />);
+    update(onCardA());
+    fireEvent.click(button(ROW_B));
+    await act(async () => {
+      lastSocket().close();
+      await Promise.resolve();
+    });
+    expect(screen.getByText('서버와 끊겼다')).toBeTruthy();
+
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+    update(onCardA());
+    expect(screen.queryByText('서버와 끊겼다')).toBeNull();
+  });
 });
 
 describe('저장 안 한 계정이면 셋 중 고르게 한다', () => {
@@ -120,6 +174,79 @@ describe('저장 안 한 계정이면 셋 중 고르게 한다', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(commands()).toEqual([]);
   });
+
+  const SAVED = [...CARDS, card('x', { name: '단골' })];
+  const startSaving = async () => {
+    const asked = await ask();
+    await asked.user.type(
+      asked.dialog.getByLabelText('카드 이름', { selector: 'input' }),
+      '단골{Enter}',
+    );
+    return asked;
+  };
+
+  test('열린 동안 다른 계정으로 로그인하면 닫고 다시 열지 않는다', async () => {
+    const { dialog } = await ask();
+    expect(dialog.getByText('account-x')).toBeTruthy();
+    update(stateOf([device('1', { login: loginOf('y') })], CARDS));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    update(onUnsaved());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('다른 창에서 그 계정을 저장하면 닫고 전환하지 않는다', async () => {
+    await ask();
+    update(stateOf([device('1', { login: loginOf('x') })], SAVED));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(commands()).toEqual([]);
+  });
+
+  test('자기가 저장한 state가 응답보다 먼저 와도 전환한다', async () => {
+    await startSaving();
+    update(stateOf([device('1', { login: loginOf('x') })], SAVED));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await reply({ ok: true });
+    expect(commands()).toMatchObject([
+      { type: 'save' },
+      { type: 'switch', target: 'b', discardUnsaved: false },
+    ]);
+  });
+
+  test('저장을 기다리는 중에 취소하면 전환하지 않는다', async () => {
+    const { user, dialog } = await startSaving();
+    await user.click(dialog.getByRole('button', { name: '취소' }));
+    await reply({ ok: true });
+    expect(commands()).toMatchObject([{ type: 'save' }]);
+  });
+});
+
+test('서버와 끊기면 열린 대화상자의 명령만 잠근다', async () => {
+  const user = open(onUnsaved());
+  const lockedIn = () =>
+    within(screen.getByRole('dialog'))
+      .getAllByRole('button')
+      .filter(isLocked)
+      .map(({ textContent }) => textContent);
+
+  await user.click(button(ROW_B));
+  expect(lockedIn()).toEqual([]);
+  act(() => lastSocket().close());
+  expect(lockedIn()).toEqual(['이름 붙여 저장하고 전환', '버리고 전환']);
+  await user.click(button('취소'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test.each([
+  ['이름 바꾸기', '이름 바꾸기'],
+  ['삭제', '삭제'],
+])('서버와 끊기면 %s 대화상자의 명령을 잠근다', async (item, command) => {
+  const user = open(onCardA());
+  await user.click(button('신규 회원 메뉴'));
+  await user.click(await screen.findByRole('menuitem', { name: item }));
+  const dialog = within(await screen.findByRole('dialog'));
+  act(() => lastSocket().close());
+  expect(isLocked(dialog.getByRole('button', { name: command }))).toBe(true);
+  expect(isLocked(dialog.getByRole('button', { name: '취소' }))).toBe(false);
 });
 
 test('저장 안 한 계정을 이름 붙여 저장한다', async () => {
@@ -130,16 +257,52 @@ test('저장 안 한 계정을 이름 붙여 저장한다', async () => {
   expect(commands()).toEqual([{ type: 'save', deviceKey: '1', name: '단골' }]);
 });
 
-test('만료된 카드는 누를 수 없고 이유가 보인다', () => {
-  open(stateOf([device('1')], [card('a', { name: '단골', expiresAt: Date.now() - 1 })]));
-  expect(button(/^단골\s*만료/).disabled).toBe(true);
+test('만료된 카드는 누를 수 없고 이유가 보인다', async () => {
+  const user = open(
+    stateOf([device('1')], [card('a', { name: '단골', expiresAt: Date.now() - 1 })]),
+  );
+  expect(isLocked(button(/^단골\s*만료/))).toBe(true);
   expect(screen.getByText('같은 계정으로 다시 로그인하면 되살아난다')).toBeTruthy();
+  await user.click(button(/^단골\s*만료/));
+  expect(commands()).toEqual([]);
+});
+
+test('실패한 대상 카드가 만료됐으면 다시 시도할 수 없다', () => {
+  const status: DeviceStatus = { kind: 'failed', target: 'a', reason: '실패' };
+  open(stateOf([device('1', { status })], [card('a', { expiresAt: Date.now() - 1 })]));
+  expect(button('다시 시도').disabled).toBe(true);
+});
+
+test('키보드로 전환해도 초점이 그 줄에 남는다', async () => {
+  const user = open(onCardA());
+  button(ROW_B).focus();
+  await user.keyboard('{Enter}');
+  update(onCardA({ kind: 'switching', target: 'b' }));
+  expect(document.activeElement).toBe(button(ROW_B));
+  await user.keyboard('{Enter}');
+  expect(commands()).toHaveLength(1);
+});
+
+test('초점이 있던 버튼이 사라지면 그 칸으로 초점을 옮긴다', async () => {
+  const user = open(onCardA({ kind: 'failed', target: 'b', reason: '실패' }));
+  button('다시 시도').focus();
+  await user.keyboard('{Enter}');
+  update(onCardA({ kind: 'switching', target: 'b' }));
+  const column = screen.getByRole('region', { name: '기기 1' });
+  await waitFor(() => expect(document.activeElement).toBe(column));
+});
+
+test('초점이 다른 곳에 있으면 옮기지 않는다', async () => {
+  open(onCardA({ kind: 'failed', target: 'b', reason: '실패' }));
+  update(onCardA());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(document.activeElement).toBe(document.body);
 });
 
 test('전환 중인 칸은 누를 수 없다', () => {
   open(onCardA({ kind: 'switching', target: 'b' }));
   const rows = [ROW_A, ROW_B, '로그아웃 상태'].map(button);
-  expect(rows.map(({ disabled }) => disabled)).toEqual([true, true, true]);
+  expect(rows.map(isLocked)).toEqual([true, true, true]);
   const column = within(screen.getByRole('region', { name: '기기 1' }));
   expect(column.getByRole('status').textContent).toBe('다시 켜는 중');
 });
@@ -171,6 +334,9 @@ test('키보드로 삭제한다', async () => {
   expect(document.activeElement).toBe(button('단골 메뉴'));
   await user.keyboard('{Enter}');
   const item = await screen.findByRole('menuitem', { name: '삭제' });
+  // 메뉴는 열린 뒤에 첫 항목으로 초점을 옮긴다. 그 전에 누른 End는 덮인다
+  const firstItem = screen.getByRole('menuitem', { name: '이름 바꾸기' });
+  await waitFor(() => expect(document.activeElement).toBe(firstItem));
   await user.keyboard('{End}');
   await waitFor(() => expect(document.activeElement).toBe(item));
   await user.keyboard('{Enter}');
@@ -185,6 +351,11 @@ test('키보드로 삭제한다', async () => {
   await user.keyboard('{Enter}');
 
   expect(commands()).toEqual([{ type: 'remove', cardId: 'a' }]);
+
+  update(stateOf([device('1')], []));
+  await reply({ ok: true });
+  const column = screen.getByRole('region', { name: '기기 1' });
+  await waitFor(() => expect(column.contains(document.activeElement)).toBe(true));
 });
 
 test('이름 바꾸기가 거절되면 그 대화상자에 이유가 보인다', async () => {
@@ -214,7 +385,7 @@ test('서버와 끊기면 칸을 남기고 누르지 못하게 한다', () => {
   open(onCardA());
   act(() => lastSocket().close());
   expect(screen.getByText('서버와 끊겼다. 다시 연결하는 중')).toBeTruthy();
-  expect(button(ROW_B).disabled).toBe(true);
+  expect(isLocked(button(ROW_B))).toBe(true);
 });
 
 test('첫 state 전에는 자리표시를, 기기가 없으면 연결 방법을 보인다', () => {

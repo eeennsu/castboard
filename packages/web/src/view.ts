@@ -34,6 +34,8 @@ export const columnsOf = ({ devices, drawers }: StateMessage): Column[] =>
     const currentCard = cards.find(({ accountId }) => accountId === device.login?.accountId);
     const otherAccounts = devices
       .filter((other) => other.key !== device.key && isSamePlace(other, device))
+      // 끊긴 실패 칸은 앱이 꺼졌을 수 있다. 전환 중인 칸은 곧 다시 붙는다
+      .filter(({ connected, status }) => connected || status.kind === 'switching')
       .map(({ login }) => login?.accountId);
     const sharedCards = cards.filter(({ accountId }) => otherAccounts.includes(accountId));
 

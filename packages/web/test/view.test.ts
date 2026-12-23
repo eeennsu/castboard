@@ -54,6 +54,17 @@ describe('columnsOf', () => {
     expect(staging?.usedElsewhere).toEqual(new Set());
   });
 
+  test('끊긴 실패 칸의 마지막 로그인은 쓰는 중으로 세지 않는다', () => {
+    const gone = { login: loginOf('a'), connected: false };
+    const failed = { kind: 'failed', target: null, reason: '실패' } as const;
+    const switching = { kind: 'switching', target: null } as const;
+    const usedIn = (other: Parameters<typeof device>[1]) =>
+      columnsOf(stateOf([device('1'), device('2', other)], [card('a')]))[0]?.usedElsewhere;
+
+    expect(usedIn({ ...gone, status: failed })).toEqual(new Set());
+    expect(usedIn({ ...gone, status: switching })).toEqual(new Set(['a']));
+  });
+
   test('서랍에 없는 로그인은 unsaved다', () => {
     const state = stateOf([device('1', { login: loginOf('x') }), device('2')], [card('a')]);
     expect(columnsOf(state)).toMatchObject([

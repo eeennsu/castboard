@@ -10,11 +10,11 @@ import { useCommand, type Run } from './useCastboard';
 const ITEM_CLASS =
   'cursor-pointer rounded-sm px-3 py-2 outline-hidden data-disabled:cursor-default data-disabled:text-fg-muted data-highlighted:bg-surface-muted';
 
-type DialogProps = { card: CardView; run: Run; onClose: () => void };
+type DialogProps = { card: CardView; online: boolean; run: Run; onClose: () => void };
 
-const RenameDialog = ({ card, run, onClose }: DialogProps) => {
+const RenameDialog = ({ card, online, run, onClose }: DialogProps) => {
   const [name, setName] = useState(card.name);
-  const { reason, send } = useCommand(run);
+  const { reason, send } = useCommand(run, online);
 
   const rename = async () => {
     if (await send({ type: 'rename', cardId: card.id, name })) onClose();
@@ -26,7 +26,7 @@ const RenameDialog = ({ card, run, onClose }: DialogProps) => {
         <NameForm name={name} onNameChange={setName} onSubmit={() => void rename()} reason={reason}>
           <Stack direction='row' justify='end' className='gap-2'>
             <Button variant='secondary' label={copy.cancel} onClick={onClose} />
-            <Button label={copy.menu.rename} onClick={() => void rename()} />
+            <Button label={copy.menu.rename} disabled={!online} onClick={() => void rename()} />
           </Stack>
         </NameForm>
       </div>
@@ -34,8 +34,8 @@ const RenameDialog = ({ card, run, onClose }: DialogProps) => {
   );
 };
 
-const RemoveDialog = ({ card, run, onClose }: DialogProps) => {
-  const { reason, send } = useCommand(run);
+const RemoveDialog = ({ card, online, run, onClose }: DialogProps) => {
+  const { reason, send } = useCommand(run, online);
 
   const remove = async () => {
     if (await send({ type: 'remove', cardId: card.id })) onClose();
@@ -52,7 +52,12 @@ const RemoveDialog = ({ card, run, onClose }: DialogProps) => {
         )}
         <Stack direction='row' justify='end' className='gap-2'>
           <Button variant='secondary' label={copy.cancel} onClick={onClose} />
-          <Button variant='danger' label={copy.menu.remove} onClick={() => void remove()} />
+          <Button
+            variant='danger'
+            label={copy.menu.remove}
+            disabled={!online}
+            onClick={() => void remove()}
+          />
         </Stack>
       </div>
     </Dialog>
@@ -61,13 +66,14 @@ const RemoveDialog = ({ card, run, onClose }: DialogProps) => {
 
 type Props = {
   card: CardView;
+  online: boolean;
   run: Run;
   disabled: boolean;
   canOverwrite: boolean;
   onOverwrite: () => void;
 };
 
-export const CardMenu = ({ card, run, disabled, canOverwrite, onOverwrite }: Props) => {
+export const CardMenu = ({ card, online, run, disabled, canOverwrite, onOverwrite }: Props) => {
   const [dialog, setDialog] = useState<'rename' | 'remove' | null>(null);
   const close = () => setDialog(null);
 
@@ -97,8 +103,12 @@ export const CardMenu = ({ card, run, disabled, canOverwrite, onOverwrite }: Pro
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
-      {dialog === 'rename' && <RenameDialog card={card} run={run} onClose={close} />}
-      {dialog === 'remove' && <RemoveDialog card={card} run={run} onClose={close} />}
+      {dialog === 'rename' && (
+        <RenameDialog card={card} online={online} run={run} onClose={close} />
+      )}
+      {dialog === 'remove' && (
+        <RemoveDialog card={card} online={online} run={run} onClose={close} />
+      )}
     </>
   );
 };

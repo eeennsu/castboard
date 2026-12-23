@@ -1,6 +1,15 @@
+import type { IncomingMessage } from 'node:http';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+
+const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
+
+const isOwnPage = ({ headers: { origin, host } }: IncomingMessage) => {
+  if (!origin || !host || !URL.canParse(origin)) return false;
+  const page = new URL(origin);
+  return page.host === host && LOCAL_HOSTS.includes(page.hostname);
+};
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -13,6 +22,8 @@ export default defineConfig({
         ws: true,
         changeOrigin: true,
         rewriteWsOrigin: true,
+        // Origin을 바꿔 보내면 서버의 검사가 소용없어진다. 다른 사이트의 연결은 여기서 끊는다
+        bypass: (request) => (isOwnPage(request) ? undefined : false),
       },
     },
   },

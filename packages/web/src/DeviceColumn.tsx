@@ -8,6 +8,7 @@ import { copy } from './copy';
 import { UnsavedDialog } from './UnsavedDialog';
 import { UnsavedLogin } from './UnsavedLogin';
 import { useCommand, type Run } from './useCastboard';
+import { useKeepFocus } from './useKeepFocus';
 import { expiryLabel, isExpired, type Column } from './view';
 
 type Props = { column: Column; now: number; online: boolean; run: Run };
@@ -15,20 +16,26 @@ type Props = { column: Column; now: number; online: boolean; run: Run };
 export const DeviceColumn = ({ column, now, online, run }: Props) => {
   const { device, cards, currentCardId, unsaved, usedElsewhere } = column;
   const { key: deviceKey, login, status } = device;
-  const { reason, send } = useCommand(run);
-  // target은 null(로그아웃 상태)일 수 있어 객체로 감싼다
-  const [asking, setAsking] = useState<{ target: string | null } | null>(null);
+  const situation = JSON.stringify([status, login?.accountId]);
+  const { reason, send, clear } = useCommand(run, online, situation);
+  const { container, onFocus, onBlur } = useKeepFocus();
+  const [asking, setAsking] = useState<{ target: string | null; accountId: string } | null>(null);
+  // 물어본 계정이 아니면 다른 계정이 그 이름으로 저장되거나 버려진다
+  if (asking && !(unsaved && login?.accountId === asking.accountId)) setAsking(null);
 
   const isReachable = online && device.connected;
   const isLocked = !isReachable || status.kind === 'switching';
-  const hasAlert = status.kind === 'failed' || reason !== null;
+  const canRetry =
+    isReachable &&
+    status.kind === 'failed' &&
+    !cards.some(({ id, expiresAt }) => id === status.target && isExpired(expiresAt, now));
 
   const switchTo = (target: string | null, discardUnsaved: boolean) => {
     setAsking(null);
     void send({ type: 'switch', deviceKey, target, discardUnsaved });
   };
   const choose = (target: string | null) =>
-    unsaved ? setAsking({ target }) : switchTo(target, false);
+    unsaved && login ? setAsking({ target, accountId: login.accountId }) : switchTo(target, false);
 
   const notesOf = (card: CardView) => [
     ...(usedElsewhere.has(card.id) ? [copy.usedElsewhere] : []),
@@ -36,7 +43,14 @@ export const DeviceColumn = ({ column, now, online, run }: Props) => {
   ];
 
   return (
-    <section aria-label={device.name} className='w-full sm:w-96'>
+    <section
+      ref={container}
+      tabIndex={-1}
+      aria-label={device.name}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      className='w-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus sm:w-96'
+    >
       <Card className='flex flex-col gap-4 p-4'>
         <div className='flex flex-col gap-1'>
           <Stack direction='row' align='start' justify='between' className='gap-2'>
@@ -49,7 +63,7 @@ export const DeviceColumn = ({ column, now, online, run }: Props) => {
             <Text size='sm' tone='muted' className='min-w-0 wrap-anywhere'>
               {`${device.app} · ${device.env}`}
             </Text>
-            <div role='status' className={cn('flex flex-col gap-2', hasAlert && 'basis-full')}>
+            <div role='status' className={cn(status.kind === 'failed' && 'basis-full')}>
               {status.kind === 'switching' && (
                 <Text size='sm' tone='info' className='font-semibold'>
                   {copy.status.switching}
@@ -65,7 +79,6 @@ export const DeviceColumn = ({ column, now, online, run }: Props) => {
                   <p className='wrap-anywhere'>{status.reason}</p>
                 </Callout>
               )}
-              {reason && <Callout tone='danger'>{reason}</Callout>}
             </div>
           </div>
           {status.kind === 'failed' && (
@@ -73,7 +86,7 @@ export const DeviceColumn = ({ column, now, online, run }: Props) => {
               <Button
                 size='sm'
                 label={copy.retry}
-                disabled={!isReachable}
+                disabled={!canRetry}
                 onClick={() => choose(status.target)}
               />
               <Button
@@ -84,6 +97,14 @@ export const DeviceColumn = ({ column, now, online, run }: Props) => {
                 onClick={() => void send({ type: 'dismiss', deviceKey })}
               />
             </Stack>
+          )}
+          {reason && (
+            <div className='mt-2 flex flex-col items-start gap-2'>
+              <div role='alert' className='w-full'>
+                <Callout tone='danger'>{reason}</Callout>
+              </div>
+              <Button size='sm' variant='secondary' label={copy.dismiss} onClick={clear} />
+            </div>
           )}
         </div>
 
@@ -109,6 +130,7 @@ export const DeviceColumn = ({ column, now, online, run }: Props) => {
             >
               <CardMenu
                 card={card}
+                online={online}
                 run={run}
                 disabled={isLocked}
                 canOverwrite={login !== null}
@@ -128,6 +150,9 @@ export const DeviceColumn = ({ column, now, online, run }: Props) => {
       {asking && (
         <UnsavedDialog
           deviceKey={deviceKey}
+          accountId={asking.accountId}
+          online={online}
+          disabled={isLocked}
           run={run}
           onSwitch={(discardUnsaved) => switchTo(asking.target, discardUnsaved)}
           onClose={() => setAsking(null)}
