@@ -14,6 +14,14 @@ export const issueToken = (sub: string, kind: TokenKind, exp: number) => {
   return `${encoded}.${sign(encoded).toString('base64url')}`;
 };
 
+const readPayload = (encoded: string) => {
+  try {
+    return JSON.parse(Buffer.from(encoded, 'base64url').toString()) as TokenPayload | null;
+  } catch {
+    return null;
+  }
+};
+
 export const verifyToken = (token: string, kind: TokenKind) => {
   const [encoded = '', signature = ''] = token.split('.');
   const actual = Buffer.from(signature, 'base64url');
@@ -21,6 +29,6 @@ export const verifyToken = (token: string, kind: TokenKind) => {
   // timingSafeEqual은 길이가 다르면 던진다
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return undefined;
 
-  const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString()) as TokenPayload;
-  return payload.kind === kind && payload.exp > Date.now() ? payload : undefined;
+  const payload = readPayload(encoded);
+  return payload?.kind === kind && payload.exp > Date.now() ? payload : undefined;
 };

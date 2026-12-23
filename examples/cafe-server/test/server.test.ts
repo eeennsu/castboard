@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -82,6 +83,27 @@ test('서명을 바꾼 토큰은 401이다', async () => {
   expect((await me(`${payload}.${swapped}`)).status).toBe(401);
   expect((await me(`${payload}.${signature.slice(0, 8)}`)).status).toBe(401);
   expect((await me(payload)).status).toBe(401);
+});
+
+test('서명은 맞고 내용이 어긋난 토큰이 와도 서버는 산다', async () => {
+  const signed = (content: string) => {
+    const encoded = Buffer.from(content).toString('base64url');
+    const signature = createHmac('sha256', 'cafe-dev-secret').update(encoded).digest('base64url');
+    return `${encoded}.${signature}`;
+  };
+  for (const content of ['', '{', 'null', '1', '"글"']) {
+    expect((await me(signed(content))).status).toBe(401);
+    expect((await refresh(signed(content))).status).toBe(401);
+  }
+
+  // sub가 없으면 로그용 헤더를 붙이다 던진다
+  const consoleError = vi.spyOn(console, 'error').mockReturnValue();
+  const withoutSub = signed(JSON.stringify({ kind: 'refresh', exp: Date.now() + 60_000 }));
+  expect((await refresh(withoutSub)).status).toBe(500);
+  expect(consoleError).toHaveBeenCalledOnce();
+  consoleError.mockRestore();
+
+  expect((await post('/login', REGULAR)).status).toBe(200);
 });
 
 test('rotate면 옛 리프레시 토큰이 바로 죽는다', async () => {
