@@ -37,10 +37,19 @@ const parseJson = (file: string, text: string): unknown => {
   }
 };
 
+const validate = (file: string, value: unknown) => {
+  try {
+    return fileSchema.safeParse(value);
+  } catch {
+    // 깊게 중첩된 값이면 z.json()이 재귀하다 RangeError를 던진다
+    throw new Error(`서랍 파일을 검사하지 못했다: ${file}`);
+  }
+};
+
 export const loadDrawers = (file: string): Drawer[] => {
   const text = readText(file);
   if (text === null) return [];
-  const result = fileSchema.safeParse(parseJson(file, text));
+  const result = validate(file, parseJson(file, text));
   if (result.success) return result.data.drawers;
   const fields = result.error.issues.map(({ path }) => path.join('.') || '(최상위)').join(', ');
   throw new Error(`서랍 파일의 모양이 다르다: ${file} (${fields})`);

@@ -121,6 +121,17 @@ test('모양이 다른 파일의 오류에 토큰이 나오지 않는다', () =>
   expect(error).not.toHaveProperty('cause');
 });
 
+test('너무 깊게 중첩된 파일이면 경로를 담아 던지고 원래 오류는 싣지 않는다', () => {
+  const depth = 100_000;
+  const data = '['.repeat(depth) + ']'.repeat(depth);
+  const text = JSON.stringify({ version: 1, drawers });
+  writeRaw(text.replace('{"token":"t","nested":[1,null,true]}', data));
+  const error = loadError();
+  expect(String(error)).toContain(file);
+  expect(String(error)).not.toContain('call stack');
+  expect(error).not.toHaveProperty('cause');
+});
+
 test('저장이 끝나면 임시 파일이 남지 않는다', () => {
   saveDrawers(file, drawers);
   expect(readdirSync(dirname(file))).toEqual(['drawers.json']);
