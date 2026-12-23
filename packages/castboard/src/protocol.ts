@@ -11,7 +11,7 @@ const jsonSchema = z.json();
 const idSchema = z.string().min(1);
 const cardNameSchema = z.string().trim().min(1).max(CARD_NAME_MAX);
 const platformSchema = z.enum(['ios', 'android']);
-const placeSchema = z.object({ app: idSchema, env: idSchema });
+export const placeSchema = z.object({ app: idSchema, env: idSchema });
 
 export const loginSchema = z.object({
   accountId: idSchema,
