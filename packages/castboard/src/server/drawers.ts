@@ -7,7 +7,7 @@ export type Card = Login & { id: string; name: string; savedAt: number };
 export type Drawer = Place & { cards: Card[] };
 export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-const NOT_FOUND = { ok: false, reason: '카드를 찾지 못했다' } as const;
+export const NOT_FOUND = { ok: false, reason: '카드를 찾지 못했다' } as const;
 
 const taken = (card: Card) =>
   ({ ok: false, reason: `이미 "${card.name}" 카드에 있는 계정이다` }) as const;
