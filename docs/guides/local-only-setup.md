@@ -9,9 +9,12 @@ React Native CLI로 만든 앱에서 Metro가 주는 번들까지 확인했다. 
 castboard 레포에서 타르볼을 만든다. 파일은 castboard 레포 루트에 생긴다.
 
 ```sh
-pnpm --filter castboard build
+pnpm install
+pnpm build
 pnpm --filter castboard pack
 ```
+
+`pnpm build`는 레포 루트에서 실행한다. castboard 패키지만 빌드하면 웹 화면이 타르볼에서 빠진다.
 
 앱 루트에서는 `--no-save`를 붙여 설치한다.
 
@@ -41,18 +44,24 @@ metro.castboard.config.js
 
 ### `castboard.local.js`
 
-앱의 로그인을 읽고 쓰는 어댑터다. 아래는 최소 모양이고, `session` 안은 앱이 로그인을 저장하는 방식에 맞게 채운다.
+앱의 로그인을 읽고 쓰는 어댑터다. 아래는 최소 모양이라 그대로는 돌지 않는다. `앱에 맞게 바꿀 곳`이라고 적은 자리를 앱의 코드로 채운다.
 
 ```js
 import { connectCastboard } from 'castboard';
 
+// 앱에 맞게 바꿀 곳: 앱 설정과, 저장해 둔 기기 ID를 돌려주는 함수
+import { config } from './src/config';
+import { getDeviceId } from './src/deviceId';
+
 connectCastboard({
+  // 앱에 맞게 바꿀 곳: 앱 이름
   app: 'my-app',
-  // 앱이 지금 쓰는 서버 환경 값으로 바꾼다. allowedEnvs에 없는 환경이면 켜지지 않는다
-  env: 'development',
+  // 앱에 맞게 바꿀 곳: 앱이 지금 쓰는 서버 환경
+  env: config.mode,
+  // 앱에 맞게 바꿀 곳: castboard를 켜도 되는 환경의 이름
   allowedEnvs: ['development'],
-  // id는 기기마다 달라야 한다
-  device: { id: 'my-simulator', name: '내 시뮬레이터' },
+  device: { id: getDeviceId(), name: '내 시뮬레이터' },
+  // 앱에 맞게 바꿀 곳: 로그인을 저장하는 방식
   session: {
     // 저장된 로그인을 { accountId, expiresAt, data }로 돌려준다. 로그아웃 상태면 null이다
     read: () => null,
@@ -63,6 +72,9 @@ connectCastboard({
   },
 });
 ```
+
+- `env`는 앱 설정에서 읽는다. castboard는 이 값이 `allowedEnvs`에 있을 때만 켜진다. `'development'`처럼 문자열로 적으면 앱의 서버를 운영으로 바꿔도 castboard가 켜져 운영 계정의 토큰까지 다루게 된다.
+- `device.id`는 앱 저장소에 한 번 만들어 두고 계속 쓰는 값이어야 한다. 고정 문자열로 적으면 기기 두 대를 켰을 때 ID가 같아져, 나중에 붙은 기기가 먼저 붙은 기기의 연결을 끊는다. 만드는 방법은 아래 예제 파일의 `getDeviceId`에 있다.
 
 실제로 채운 예는 예제 앱의 [`examples/cafe/src/castboard.ts`](../../examples/cafe/src/castboard.ts)에 있다. 토큰을 재발급하는 중에 전환하는 경우도 이 파일에서 다룬다.
 
@@ -100,13 +112,23 @@ module.exports = {
 };
 ```
 
-## 4. Metro를 켠다
+## 4. 서버와 Metro를 켠다
+
+castboard 레포에서 서버를 켜고 브라우저로 `http://127.0.0.1:4747`을 연다. 서버는 켜 둔 채로 둔다.
+
+```sh
+pnpm castboard
+```
+
+앱 루트에서는 다른 터미널로 Metro를 켠다.
 
 ```sh
 npx react-native start --config metro.castboard.config.js
 ```
 
-Metro를 먼저 켜고 앱을 실행한다. Metro가 꺼진 채로 `npx react-native run-ios`나 `run-android`를 실행하면 이 설정 없이 Metro가 새로 켜져 castboard가 연결되지 않는다.
+그다음 앱을 시뮬레이터나 에뮬레이터에서 실행한다. 앱이 연결되면 웹 화면에 기기가 나타난다.
+
+Metro는 앱보다 먼저 켠다. RN CLI 소스를 보면 `npx react-native run-ios`와 `run-android`는 Metro가 꺼져 있을 때 `--config` 없이 새로 켠다. 그러면 castboard가 번들에 실리지 않는다. 이 동작은 소스만 읽었고 직접 돌려 보지는 않았다.
 
 castboard 없이 개발하려면 평소처럼 `--config` 없이 Metro를 켠다.
 
@@ -118,7 +140,7 @@ castboard 없이 개발하려면 평소처럼 `--config` 없이 Metro를 켠다.
 
 ## 시험한 범위
 
-2026-12-24에 새로 만든 RN CLI 앱으로 macOS에서 시험했다.
+2026-12-24에 새로 만든 RN CLI 앱으로 macOS에서 시험했다. 이 앱에는 로그인이 없어 `castboard.local.js`의 `env`와 `device.id`에 고정 문자열을 넣고 시험했다. 나머지 두 파일은 위에 적은 그대로다.
 
 | 항목                        | 버전    |
 | --------------------------- | ------- |
@@ -134,6 +156,7 @@ castboard 없이 개발하려면 평소처럼 `--config` 없이 Metro를 켠다.
 - iOS와 Android 개발 번들이 `index.castboard.js`에서 시작하고, `castboard.local.js`를 `index.js`보다 먼저 부른다. 원래 앱도 번들에 있다.
 - `--config` 없이 켠 Metro의 번들에는 castboard 코드가 없다.
 - 설치하고 번들을 받은 뒤에도 처음에 있던 파일은 `node_modules`를 빼고 모두 그대로다. 로컬 파일 세 개만 늘었다.
+- castboard 서버를 켜면 `http://127.0.0.1:4747`이 웹 화면의 HTML을 돌려준다.
 
 확인하지 않은 것은 다음과 같다.
 

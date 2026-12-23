@@ -16,6 +16,7 @@ const readTree = (file: URL, seen = new Set<string>()): string[] => {
 
 const clientCode = readTree(new URL('../dist/client.js', import.meta.url));
 
+// zod를 외부로 두면 RN CLI의 번들이 zod의 export * as 구문에서 깨진다
 test('client.js는 react-native만 가져온다', () => {
   const externals = clientCode.flatMap(importsOf).filter((target) => !target.startsWith('.'));
   expect([...new Set(externals)]).toEqual(['react-native']);
