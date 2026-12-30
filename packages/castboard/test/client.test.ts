@@ -7,7 +7,10 @@ type Session = CastboardOptions['session'];
 
 const RETRY_MS = 3_000;
 
-const native = vi.hoisted(() => ({ platform: { OS: 'ios' }, reload: vi.fn() }));
+const native = vi.hoisted(() => ({
+  platform: { OS: 'ios', constants: { Fingerprint: '' } },
+  reload: vi.fn(),
+}));
 vi.mock('react-native', () => ({
   Platform: native.platform,
   DevSettings: { reload: native.reload },
@@ -196,10 +199,17 @@ test.each([
 });
 
 test.each([
-  ['ios', 'ws://127.0.0.1:4747/app'],
-  ['android', 'ws://10.0.2.2:4747/app'],
-])('플랫폼마다 주소가 다르다: %s', async (os, url) => {
+  ['ios', '', 'ws://127.0.0.1:4747/app'],
+  [
+    'android',
+    'google/sdk_gphone64_arm64/emu64a:16/BP22/1:user/release-keys',
+    'ws://10.0.2.2:4747/app',
+  ],
+  ['android', 'Android/generic_x86/generic:9/PSR1/1:userdebug/test-keys', 'ws://10.0.2.2:4747/app'],
+  ['android', 'samsung/q4qksx/q4q:16/BP2A/1:user/release-keys', 'ws://127.0.0.1:4747/app'],
+])('기기마다 주소가 다르다: %s %s', async (os, fingerprint, url) => {
   native.platform.OS = os;
+  native.platform.constants = { Fingerprint: fingerprint };
   start();
   const socket = await openAt(0);
   expect(socket.url).toBe(url);

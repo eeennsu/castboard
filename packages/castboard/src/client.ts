@@ -45,9 +45,18 @@ const guard = async (label: string, run: () => unknown) => {
   }
 };
 
+// 안드로이드 실기기의 127.0.0.1은 adb reverse가 PC로 잇는다
+const getHost = () => {
+  if (Platform.OS !== 'android') return '127.0.0.1';
+  const { Fingerprint } = Platform.constants;
+  // RN이 Metro 주소를 고를 때 에뮬레이터를 가려내는 기준과 같다
+  const isEmulator = Fingerprint.includes('generic') || Fingerprint.startsWith('google/sdk_gphone');
+  return isEmulator ? '10.0.2.2' : '127.0.0.1';
+};
+
 const openConnection = ({ app, env, device, session }: CastboardOptions & { env: string }) => {
   const platform = Platform.OS === 'android' ? 'android' : 'ios';
-  const host = platform === 'android' ? '10.0.2.2' : '127.0.0.1';
+  const host = getHost();
   let current: WebSocket | undefined;
   let greeted: WebSocket | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
